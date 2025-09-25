@@ -1,0 +1,69 @@
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+warnings.filterwarnings("ignore", category=UserWarning)
+
+import os
+from pathlib import Path
+from functools import lru_cache
+from langchain_community.vectorstores import FAISS
+from langchain_ollama import OllamaEmbeddings
+
+ROOT = Path(__file__).resolve().parent.parent
+VECTOR_PATH = ROOT / "data"
+
+# ----------------------------
+# Global singletons for embeddings & vectorstore
+# ----------------------------
+_embedder = None
+_vectordb_kb = None
+
+def get_embedder(fast=False):
+    """
+    Instantiate embedding model once.
+    If fast=True, use lighter MiniLM embeddings instead of Ollama.
+    """
+    global _embedder
+    if _embedder is None:
+        if fast:
+            from sentence_transformers import SentenceTransformer
+            _embedder = SentenceTransformer("all-MiniLM-L6-v2")
+        else:
+            _embedder = OllamaEmbeddings(model="nomic-embed-text")
+    return _embedder
+
+def load_vectorstore(fast=False):
+    """
+    Load FAISS KnowledgeBase vectorstore once and reuse.
+    Returns: vectordb_kb
+    """
+    global _vectordb_kb
+    if _vectordb_kb is not None:
+        return _vectordb_kb
+
+    embedder = get_embedder(fast=fast)
+    kb_path = VECTOR_PATH / "vectorscore"
+
+    if not kb_path.exists():
+        raise RuntimeError(
+            "KnowledgeBase vectorstore not found. Run: python -m scripts.build_vectorscore"
+        )
+
+    _vectordb_kb = FAISS.load_local(
+        str(kb_path),
+        embedder,
+        allow_dangerous_deserialization=True,
+    )
+    return _vectordb_kb
+
+# ----------------------------
+# Research Subtopic
+# ----------------------------
+@lru_cache(maxsize=1024)
+def research_subtopic(subtopic: str, k=3, fast=False):
+    """
+    Retrieve knowledge docs from KnowledgeBase related to subtopic.
+    Cached for repeated queries.
+    """
+    vectordb_kb = load_vectorstore(fast=fast)
+    docs = vectordb_kb.similarity_search(subtopic, k=k)
+    return tuple(docs)  # convert to tuple for caching

@@ -1,0 +1,68 @@
+# # core
+# python-dotenv>=1.0.0
+# requests>=2.28.0
+# beautifulsoup4>=4.12.2
+# newspaper3k>=0.2.8
+# duckduckgo-search>=2.8.6
+# datasets>=2.12.0
+# tqdm>=4.65.0
+
+# # LLM / agent libs
+# langchain>=0.0.360
+# openai>=0.27.0
+
+# # local LLM / optional
+# # If you use Ollama Python client (optional). Some setups use subprocess instead.
+# # ollama>=0.0.### 
+
+# # vector DB & utils
+# chromadb>=0.3.26
+# faiss-cpu>=1.7.4
+
+# # web UI
+# streamlit>=1.25.0
+
+# # parsing / misc
+# arxiv>=1.4.0
+
+# # dev
+# black>=24.3.0
+
+# langchain>=0.0.360
+# openai>=0.27.0
+# ollama==0.5.3
+# duckduckgo-search
+# newspaper3k
+# beautifulsoup4
+# requests
+# streamlit
+# datasets
+# tqdm
+# python-dotenv
+# faiss-cpu
+# chromadb
+
+# Core
+langchain>=0.0.360           # Matches your original code (stable)
+openai>=0.27.0
+ollama==0.5.3                # Latest Python client for Ollama
+langchain-community          # Needed if you later upgrade LangChain
+langchain-openai             # Needed if you later upgrade LangChain
+langchain-ollama
+
+# Data collection & preprocessing
+duckduckgo-search
+newspaper3k
+beautifulsoup4
+requests
+datasets
+tqdm
+
+# UI
+streamlit
+
+# Utilities
+python-dotenv
+faiss-cpu
+chromadb
+lxml_html_clean

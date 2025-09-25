@@ -1,0 +1,130 @@
+import streamlit as st
+from agent.coordinator import Coordinator
+from agent.researcher import load_vectorstore, get_embedder
+from utils.llm_provider import get_chat_model
+import asyncio
+
+st.set_page_config(page_title="Interview Agent", layout="wide")
+st.title("Interview Agent — Chat Mode (with probing follow-ups)")
+
+# -----------------------------
+# Sidebar setup
+# -----------------------------
+st.sidebar.header("Interview Setup")
+role = st.sidebar.text_input("Role", "Software Engineer")
+level = st.sidebar.selectbox("Level", ["Junior", "Mid", "Senior"])
+n_questions = st.sidebar.slider("Number of Questions", 3, 10, 5)
+followup_enabled = st.sidebar.checkbox("Enable probing follow-ups", value=True)
+max_followups_per_question = st.sidebar.number_input(
+    "Max follow-ups per question", min_value=1, max_value=3, value=1
+)
+
+# -----------------------------
+# Session state: initialize models on app start
+# -----------------------------
+if "initialized" not in st.session_state:
+    st.session_state["initialized"] = True
+
+    with st.spinner("Loading embeddings & vectorstore..."):
+        st.session_state["embedder"] = get_embedder(fast=False)
+        st.session_state["vectordb_kb"] = load_vectorstore(fast=False)
+
+    with st.spinner("Loading chat model..."):
+        st.session_state["chat_model"] = get_chat_model(temperature=0.2)
+
+    st.success("Models loaded and ready!")
+
+# Ensure embeddings & vectorstore always available
+embedder = st.session_state.get("embedder")
+vectordb_kb = st.session_state.get("vectordb_kb")
+
+if embedder is None or vectordb_kb is None:
+    with st.spinner("Reloading embeddings & vectorstore..."):
+        st.session_state["embedder"] = get_embedder(fast=False)
+        st.session_state["vectordb_kb"] = load_vectorstore(fast=False)
+    embedder = st.session_state["embedder"]
+    vectordb_kb = st.session_state["vectordb_kb"]
+
+# -----------------------------
+# Session state: Coordinator
+# -----------------------------
+if "coord" not in st.session_state:
+    st.session_state["coord"] = Coordinator(role, level, n_questions)
+
+coord: Coordinator = st.session_state["coord"]
+
+# -----------------------------
+# Async runner helper
+# -----------------------------
+async def run_and_store(coro, key):
+    """Run a coroutine and store result in session state if needed."""
+    result = await coro
+    st.session_state[key] = result
+    return result
+
+# -----------------------------
+# Start Interview
+# -----------------------------
+if st.sidebar.button("Start Interview"):
+    coord.role = role
+    coord.level = level
+    coord.n_questions = n_questions
+    asyncio.run(coord.start_interview())   # awaited properly
+    st.rerun()
+
+# -----------------------------
+# Conversation Display
+# -----------------------------
+st.header("Conversation")
+
+if not coord.conv:
+    st.info("Press Start Interview to begin.")
+else:
+    for idx, turn in enumerate(coord.conv):
+        st.markdown(
+            f"**Q{idx+1}{' (follow-up)' if turn.get('is_followup') else ''}:** {turn['q']}"
+        )
+        st.write("**A:**", turn["a"] or "(no answer yet)")
+
+    cur_idx = coord.current_q
+    if cur_idx is not None:
+        cur_turn = coord.conv[cur_idx]
+
+        main_qs_answered = len(
+            [t for t in coord.conv if t.get("a") and not t.get("is_followup")]
+        )
+        st.progress(main_qs_answered / coord.n_questions)
+
+        answer = st.text_area(
+            "Your answer:",
+            value="",
+            key=f"answer_{cur_idx}",
+            height=120,
+        )
+
+        if st.button("Submit Answer", key=f"submit_{cur_idx}"):
+            with st.spinner("Analyzing answer..."):
+                asyncio.run(
+                    coord.answer_question(
+                        answer,
+                        followup_enabled=followup_enabled,
+                        max_followups_per_question=max_followups_per_question,
+                    )
+                )  # awaited properly
+            st.rerun()
+
+# -----------------------------
+# Final scoring
+# -----------------------------
+if coord.done:
+    st.success("Interview finished! Generating evaluation...")
+    transcript = "\n".join(
+        [f"Q: {t['q']}\nA: {t['a']}" for t in coord.conv if t.get("a")]
+    )
+    feedbacks = [t.get("feedback") for t in coord.conv if t.get("feedback")]
+
+    st.subheader("Transcript")
+    st.code(transcript)
+    st.subheader("Feedbacks")
+    for fb in feedbacks:
+        st.json(fb)
