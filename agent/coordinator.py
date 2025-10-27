@@ -3,10 +3,9 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
 
 import json
-import re
 import asyncio
 from agent.interviewer import next_question, score_answer, assess_and_followup
-
+from agent.planner import plan_from_topic  # <-- NEW
 
 class Coordinator:
     def __init__(self, role: str, level: str, n_questions: int):
@@ -17,6 +16,7 @@ class Coordinator:
         self.done = False
         self.current_q = None
         self.followup_counts = {}
+        self.subtopics = []  # <-- NEW
 
     # -----------------------------
     # Feedback parsing helpers
@@ -56,33 +56,56 @@ class Coordinator:
         self.followup_counts = {}
 
         # -----------------------------
-        # First question: introduction
+        # Step 1: Generate subtopics
         # -----------------------------
-        intro_q = f"Hello! Let's start with a brief introduction. Can you tell me about yourself and your background in {self.role}?"
+        self.subtopics = await plan_from_topic(self.role, self.n_questions)
+        # 👀 Monitoring: print to console
+        print(f"[Planner] Subtopics for role '{self.role}': {self.subtopics}")
+
+        # -----------------------------
+        # Step 2: First question: introduction
+        # -----------------------------
+        intro_q = (
+            f"Hello! Let's start with a brief introduction. "
+            f"Can you tell me about yourself and your background in {self.role}?"
+        )
         self.conv.append({"q": intro_q, "a": None, "is_followup": False, "parent_idx": None})
         self.current_q = 0
+        print(f"[Start] First question added (is_followup=False): {intro_q}")
 
     async def next_main_question(self):
         main_qs = [t for t in self.conv if not t.get("is_followup") and t.get("a") is not None]
+
         if len(main_qs) >= self.n_questions:
             self.done = True
             self.current_q = None
             # Thank-you message at the end
-            self.conv.append({"q": "Thank you for your time! That concludes our interview.", "a": None, "is_followup": False, "parent_idx": None})
+            self.conv.append({
+                "q": "Thank you for your time! That concludes our interview.",
+                "a": None,
+                "is_followup": False,
+                "parent_idx": None
+            })
+            print("[End] Interview completed.")
             return
 
         # -----------------------------
-        # Clear context for main questions
+        # Use subtopics for next question
         # -----------------------------
-        context = ""  
-        q = await next_question(context, self.role, self.level)
+        subtopic = self.subtopics[len(main_qs)]  # pick next subtopic
+        print(f"[DEBUG] Next subtopic: '{subtopic}' (index {len(main_qs)})")
+        q = await next_question("", self.role, self.level, subtopic=subtopic)
         self.conv.append({"q": q, "a": None, "is_followup": False, "parent_idx": None})
         self.current_q = len(self.conv) - 1
+        print(f"[Next Q] New main question (is_followup=False): {q}")
 
     async def answer_question(self, answer: str, followup_enabled=True, max_followups_per_question=1):
         cur_idx = self.current_q
         cur_turn = self.conv[cur_idx]
         cur_turn["a"] = answer
+
+        print(f"[Answer] Received for Q{cur_idx}: {cur_turn['q']}")
+        print(f"[Answer] is_followup={cur_turn.get('is_followup')} | Answer={answer}")
 
         # -----------------------------
         # Context only for follow-ups
@@ -108,6 +131,7 @@ class Coordinator:
             res = self.parse_feedback(score_res if isinstance(score_res, dict) else {"score": score_res})
 
         cur_turn["feedback"] = res
+        print(f"[Feedback] Parsed: need_followup={res.get('need_followup')} | score={res.get('score')}")
 
         # -----------------------------
         # Add follow-up if needed
@@ -117,11 +141,19 @@ class Coordinator:
             cnt = self.followup_counts.get(parent_idx, 0)
             if cnt < max_followups_per_question:
                 fq = res.get("followup_question") or f"Could you elaborate more on your previous answer: '{answer}'?"
+
+                # 👀 Monitoring logs
+                print(f"[Follow-up Triggered] need_followup={res.get('need_followup')}")
+                print(f"[Follow-up Reason] {res.get('followup_reason')}")
+                print(f"[Follow-up Question] {fq}")
+
                 new_turn = {"q": fq, "a": None, "is_followup": True, "parent_idx": parent_idx}
                 self.conv.insert(cur_idx + 1, new_turn)
                 self.followup_counts[parent_idx] = cnt + 1
                 self.current_q = cur_idx + 1
                 return
+        else:
+            print("[Follow-up] Not needed or skipped.")
 
         # -----------------------------
         # Move to next unanswered
@@ -129,5 +161,7 @@ class Coordinator:
         next_unanswered = next((i for i, t in enumerate(self.conv) if t.get("a") is None), None)
         if next_unanswered is not None:
             self.current_q = next_unanswered
+            print(f"[Next] Moving to unanswered question at index {next_unanswered}")
         else:
+            print("[Next] No unanswered left, fetching next main question...")
             await self.next_main_question()

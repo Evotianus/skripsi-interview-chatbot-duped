@@ -6,7 +6,8 @@ import os
 from pathlib import Path
 from functools import lru_cache
 from langchain_community.vectorstores import FAISS
-from langchain_ollama import OllamaEmbeddings
+from langchain_community.embeddings import OllamaEmbeddings, HuggingFaceEmbeddings
+import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 VECTOR_PATH = ROOT / "data"
@@ -58,6 +59,10 @@ def load_vectorstore(fast=False):
 # ----------------------------
 # Research Subtopic
 # ----------------------------
+
+embed_semantic = OllamaEmbeddings(model="nomic-embed-text")
+embed_technical = HuggingFaceEmbeddings(model_name="microsoft/codebert-base")
+
 @lru_cache(maxsize=1024)
 def research_subtopic(subtopic: str, k=3, fast=False):
     """
@@ -65,5 +70,13 @@ def research_subtopic(subtopic: str, k=3, fast=False):
     Cached for repeated queries.
     """
     vectordb_kb = load_vectorstore(fast=fast)
-    docs = vectordb_kb.similarity_search(subtopic, k=k)
+
+    # --- Embed the query the same way as the dataset ---
+    sem_vec = embed_semantic.embed_query(subtopic)
+    tech_vec = embed_technical.embed_query(subtopic)
+    query_vector = np.concatenate([np.array(sem_vec), np.array(tech_vec)])
+
+    # --- Search by vector ---
+    docs = vectordb_kb.similarity_search_by_vector(query_vector, k=k)
+
     return tuple(docs)  # convert to tuple for caching
