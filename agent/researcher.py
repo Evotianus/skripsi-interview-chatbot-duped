@@ -12,6 +12,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 VECTOR_PATH = ROOT / "data"
 
+
 # ----------------------------
 # Global singletons for embeddings & vectorstore
 # ----------------------------
@@ -64,7 +65,7 @@ embed_semantic = OllamaEmbeddings(model="nomic-embed-text")
 embed_technical = HuggingFaceEmbeddings(model_name="microsoft/codebert-base")
 
 @lru_cache(maxsize=1024)
-def research_subtopic(subtopic: str, k=3, fast=False):
+def research_subtopic(subtopic: str, k=3, fast=False, debug=True):
     """
     Retrieve knowledge docs from KnowledgeBase related to subtopic.
     Cached for repeated queries.
@@ -79,4 +80,38 @@ def research_subtopic(subtopic: str, k=3, fast=False):
     # --- Search by vector ---
     docs = vectordb_kb.similarity_search_by_vector(query_vector, k=k)
 
+    if debug:
+        debug_research_subtopic(subtopic, k, fast, sem_vec, tech_vec, query_vector, docs)
+
+
     return tuple(docs)  # convert to tuple for caching
+
+def debug_research_subtopic(subtopic, k, fast, sem_vec, tech_vec, query_vector, docs):
+    """Print detailed debug info for research_subtopic()."""
+    print("\n=== DEBUG: research_subtopic ===")
+    print(f"Subtopic: {subtopic}")
+    print(f"Top-k: {k}")
+    print(f"Fast mode: {fast}")
+
+    print("\n--- Embeddings ---")
+    print(f"Semantic vector shape: {np.shape(sem_vec)}")
+    print(f"Technical vector shape: {np.shape(tech_vec)}")
+    print(f"Combined vector shape: {query_vector.shape}")
+    print("Sample values:", query_vector[:5])
+
+    print("\n--- Retrieved Documents ---")
+    if not docs:
+        print("No documents found.")
+    else:
+        for i, d in enumerate(docs):
+            print(f"\nDoc {i+1}:")
+            try:
+                print("ID:", getattr(d, 'id', 'N/A'))
+                print("Score:", getattr(d, 'score', 'N/A'))
+                print("Metadata:", getattr(d, 'metadata', {}))
+                print("Content:\n", getattr(d, 'page_content', 'N/A')[:300], 
+                      "..." if len(getattr(d, 'page_content', '')) > 300 else "")
+            except Exception as e:
+                print(f"Error printing doc {i+1}: {e}")
+
+    print("\n=== END DEBUG ===\n")

@@ -10,22 +10,40 @@ import json
 # -----------------------------
 # Generate Next Interview Question
 # -----------------------------
-async def next_question(context: str, role: str, level: str, subtopic: str = None):
+async def next_question(context: str, role: str, level: str, subtopic: str = None, debug = True):
     docs = research_subtopic(subtopic) if subtopic else None
     knowledge_context = "\n".join([d.page_content for d in docs]) if docs else ""
 
     llm = get_chat_model()
-    prompt = f"""You are an interviewer. Role: {role}, Level: {level}.
-Conversation so far:
-{context}
-{knowledge_context}
+    prompt = f"""You are an interviewer for a {role} ({level}) position.
 
-Generate one new interview question only."""
+    Base your next question primarily on the following knowledge:
+    {knowledge_context}
+
+    Use the conversation below only to keep the flow:
+    {context}
+
+    Generate one clear, relevant interview question only."""
 
     resp = await llm.ainvoke([HumanMessage(content=prompt)])
-    return resp.content.strip()
+    result = resp.content.strip()
 
+    if debug:
+        debug_next_question(prompt, result, subtopic, role, level)
 
+    return result
+
+def debug_next_question(prompt: str, response: str, subtopic: str, role: str, level: str):
+    """Debug helper: print LLM prompt and response."""
+    print("\n=== DEBUG: next_question ===")
+    print(f"Subtopic: {subtopic}")
+    print(f"Role: {role}")
+    print(f"Level: {level}")
+    print("\n--- Prompt Sent to LLM ---")
+    print(prompt)
+    print("\n--- LLM Response ---")
+    print(response)
+    print("\n=== END DEBUG ===\n")
 # -----------------------------
 # Score Candidate Answer
 # -----------------------------
