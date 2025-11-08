@@ -158,10 +158,4 @@ class Coordinator:
         # -----------------------------
         # Move to next unanswered
         # -----------------------------
-        next_unanswered = next((i for i, t in enumerate(self.conv) if t.get("a") is None), None)
-        if next_unanswered is not None:
-            self.current_q = next_unanswered
-            print(f"[Next] Moving to unanswered question at index {next_unanswered}")
-        else:
-            print("[Next] No unanswered left, fetching next main question...")
-            await self.next_main_question()
+        await self.next_main_question()
