@@ -66,3 +66,7 @@ python-dotenv
 faiss-cpu
 chromadb
 lxml_html_clean
+
+# Ragas
+ragas
+sentence-transformers
