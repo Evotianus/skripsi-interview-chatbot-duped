@@ -3,9 +3,11 @@ from agent.coordinator import Coordinator
 from agent.researcher import load_vectorstore, get_embedder
 from utils.llm_provider import get_chat_model
 import asyncio
+from agent.interviewer import debug_retrievers
 
 st.set_page_config(page_title="Interview Agent", layout="wide")
 st.title("Interview Agent — Chat Mode (with probing follow-ups)")
+
 
 # -----------------------------
 # Sidebar setup
@@ -48,6 +50,18 @@ if embedder is None or vectordb_kb is None:
     vectordb_kb = st.session_state["vectordb_kb"]
     print("[DEBUG] Reloaded embedder and vectordb")
     st.sidebar.write("🔍 DEBUG: Reloaded embedder and vectordb")
+
+# -----------------------------
+# Debug retriever controls (calls debug_retrievers)
+# -----------------------------
+st.sidebar.header("Debug Retriever")
+debug_query = st.sidebar.text_input("Debug query", "What is the best job?")
+debug_k = st.sidebar.number_input("Debug k", min_value=1, max_value=20, value=5)
+if st.sidebar.button("Run SimpleRetriever"):
+    try:
+        debug_retrievers(debug_query, int(debug_k), vectordb_kb)
+    except Exception as e:
+        st.sidebar.write("debug_retrievers failed:", e)
 
 # -----------------------------
 # Session state: Coordinator
