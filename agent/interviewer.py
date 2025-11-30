@@ -3,7 +3,6 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
 
 from utils.llm_provider import get_chat_model
-from agent.researcher import research_subtopic
 from langchain_core.messages import HumanMessage
 import json
 import streamlit as st
@@ -123,23 +122,37 @@ def debug_retrievers(query: str, k: int, vectordb):
 # -----------------------------
 # Generate Next Interview Question
 # -----------------------------
-async def next_question(context: str, role: str, level: str, subtopic: str = None, debug = True):
-    docs = research_subtopic(subtopic) if subtopic else None
-    knowledge_context = "\n".join([d.page_content for d in docs]) if docs else ""
+async def next_question(context: str, role: str, level: str, docs_as_param: tuple, subtopic: str = None, debug=False):
+    docs = docs_as_param
+
+    # Only use docs to extract WHAT the question should be about,
+    # not to imply the candidate already knows the content.
+    knowledge_context = (
+        "\n".join([d.page_content for d in docs])
+        if docs else ""
+    )
 
     llm = get_chat_model()
-    prompt = f"""You are an interviewer for a {role} ({level}) position.
 
-    Base your next question primarily on the following knowledge:
-    {knowledge_context}
+    prompt = f"""
+You are an interviewer for a {role} ({level}) position.
 
-    Use the conversation below only to keep the flow:
-    {context}
+Generate the next interview question ONLY about this subtopic:
+{subtopic}
 
-    Generate one clear, relevant interview question only."""
+Reference the knowledge below ONLY for technical accuracy:
+{knowledge_context}
+
+Rules:
+- DO NOT assume anything about the candidate's abilities.
+- DO NOT say “based on your responses”.
+- DO NOT reference previous answers.
+- DO NOT praise, summarize, or infer understanding.
+- Output EXACTLY one question.
+"""
 
     resp = await llm.ainvoke([HumanMessage(content=prompt)])
-    result = resp.content.strip()
+    result = resp.content.strip().strip('"').strip("'")
 
     if debug:
         debug_next_question(prompt, result, subtopic, role, level)
@@ -160,17 +173,27 @@ def debug_next_question(prompt: str, response: str, subtopic: str, role: str, le
 # -----------------------------
 # Score Candidate Answer
 # -----------------------------
-async def score_answer(question: str, answer: str, context: str = ""):
+async def score_answer(question: str, answer: str, answer_from_docs: str, context: str = ""):
     llm = get_chat_model()
-    prompt = f"""You are an expert interviewer and evaluator. A candidate has provided an answer to a question. 
+    prompt = f"""
+You are an expert technical interviewer and evaluator. 
+A candidate has provided an answer to an interview question.
 
-Conversation context so far:
+--------------------------
+Conversation Context:
 {context}
 
-Question: {question}
-Candidate's Answer: {answer}
+Interview Question:
+{question}
 
-Please evaluate the answer carefully and provide the following in JSON format:
+
+Candidate's Answer:
+{answer}
+--------------------------
+
+Your task is to strictly evaluate the *quality* of the candidate’s answer.
+
+Output ONLY a JSON object with the following fields:
 
 {{
   "score": int,
@@ -182,17 +205,34 @@ Please evaluate the answer carefully and provide the following in JSON format:
   "followup_reason": str,
   "raw_feedback": str
 }}
+**Formatting rules:**
+- raw_feedback MUST be plain text (1–3 sentences).
+- raw_feedback MUST NOT contain JSON, braces, brackets, or nested fields.
+- raw_feedback MUST NOT restate this entire evaluation.
 
-**Important instructions:**
-- If the answer merely repeats the question or is off-topic, give a low score and clearly explain why in Weaknesses.
-- If the answer is vague, generic, or lacks examples, indicate it under Weaknesses and set need_followup=true.
-- Be strict: the score should reflect how well the answer directly addresses the question and demonstrates understanding, not just general statements.
+Evaluation Rules:
+- Be **strict**. A vague, irrelevant, or extremely short answer (e.g., “asd”, “yes”, “I don’t know”) must receive **0–2**.
+- The answer must meaningfully match the expected key points. If it does not, clearly explain this in weaknesses.
+- If the answer is missing examples, details, reasoning, or real experience: score low and set `need_followup = true`.
+- If the answer repeats the question, is generic, or off-topic: score low.
+- Only set `need_followup = false` when the score is **7 or above** AND the answer is truly complete.
+- Provide honest and direct feedback.
 
-Respond only in JSON format."""
+Respond ONLY with valid JSON. No explanations outside JSON.
+"""
 
     llm_resp = await llm.ainvoke([HumanMessage(content=prompt)])
+    debug_score_input(prompt, llm_resp.content)
     return safe_parse_json(llm_resp.content)
 
+def debug_score_input(prompt: StopAsyncIteration, llm_resp):
+    print("\n===== DEBUG: SCORE INPUT =====")
+    print(prompt)
+    print("\n=================================")
+    print("\n=================================")
+    print("\n=================================")
+    print(llm_resp)
+    print("===== END DEBUG =====\n")
 
 # -----------------------------
 # Safe JSON Parser
@@ -209,44 +249,3 @@ def safe_parse_json(resp: str):
             except json.JSONDecodeError:
                 return {"raw_feedback": resp}
         return {"raw_feedback": resp}
-
-
-# -----------------------------
-# Assess and Produce Follow-up
-# -----------------------------
-async def assess_and_followup(question: str, answer: str, context: str = "", followup_threshold: int = 7):
-    llm = get_chat_model(temperature=0.0)
-    prompt = f"""You are an experienced HR interviewer and evaluator.
-You will be given a single question and the candidate's answer. Your task:
-1) Evaluate the answer and give a numeric score between 1 (very poor) and 10 (excellent).
-2) Briefly list strengths, weaknesses, and suggestions for improvement.
-3) Decide whether a follow-up (probing) question is required, and **make sure the follow-up directly references the candidate's answer** rather than just rephrasing the original question.
-
-Return your output as JSON:
-{{
-  "score": int,
-  "strengths": str,
-  "weaknesses": str,
-  "suggestions": str,
-  "need_followup": bool,
-  "followup_question": str,
-  "followup_reason": str
-}}
-
-Question: {question}
-Candidate's Answer: {answer}
-Conversation context (previous Q&A):
-{context}
-
-Be concise. If no follow-up is needed, set need_followup to false and followup_question to an empty string."""
-
-    resp = await llm.ainvoke([HumanMessage(content=prompt)])
-    parsed = safe_parse_json(resp.content.strip())
-
-    # Apply defaults / ensure correct types
-    parsed["score"] = int(parsed.get("score", 0))
-    parsed["need_followup"] = bool(parsed.get("need_followup", False))
-    parsed.setdefault("followup_question", "")
-    parsed.setdefault("followup_reason", "")
-
-    return parsed

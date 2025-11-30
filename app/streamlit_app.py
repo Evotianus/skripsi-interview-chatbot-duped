@@ -21,6 +21,15 @@ max_followups_per_question = st.sidebar.number_input(
     "Max follow-ups per question", min_value=1, max_value=3, value=1
 )
 
+# NEW — Global Debug Toggle
+debug_mode = st.sidebar.checkbox("Enable Debug Logging", value=True)
+
+def dprint(msg):
+    """Print only when debug_mode=True."""
+    if debug_mode:
+        print(msg)
+        st.sidebar.write("🔍 " + str(msg))
+
 # -----------------------------
 # Session state: initialize models on app start
 # -----------------------------
@@ -35,8 +44,7 @@ if "initialized" not in st.session_state:
         st.session_state["chat_model"] = get_chat_model(temperature=0.2)
 
     st.success("Models loaded and ready!")
-    print("[DEBUG] Models initialized successfully")
-    st.sidebar.write("🔍 DEBUG: Models initialized successfully")
+    dprint("[DEBUG] Models initialized successfully")
 
 # Ensure embeddings & vectorstore always available
 embedder = st.session_state.get("embedder")
@@ -48,8 +56,7 @@ if embedder is None or vectordb_kb is None:
         st.session_state["vectordb_kb"] = load_vectorstore(fast=False)
     embedder = st.session_state["embedder"]
     vectordb_kb = st.session_state["vectordb_kb"]
-    print("[DEBUG] Reloaded embedder and vectordb")
-    st.sidebar.write("🔍 DEBUG: Reloaded embedder and vectordb")
+    dprint("[DEBUG] Reloaded embedder and vectordb")
 
 # -----------------------------
 # Debug retriever controls (calls debug_retrievers)
@@ -68,8 +75,7 @@ if st.sidebar.button("Run SimpleRetriever"):
 # -----------------------------
 if "coord" not in st.session_state:
     st.session_state["coord"] = Coordinator(role, level, n_questions)
-    print(f"[DEBUG] Coordinator created with role={role}, level={level}, n_questions={n_questions}")
-    st.sidebar.write(f"🔍 DEBUG: Coordinator created with role={role}, level={level}, n_questions={n_questions}")
+    dprint(f"[DEBUG] Coordinator created with role={role}, level={level}, n_questions={n_questions}")
 
 coord: Coordinator = st.session_state["coord"]
 
@@ -90,14 +96,12 @@ if st.sidebar.button("Start Interview"):
     coord.level = level
     coord.n_questions = n_questions
 
-    print(f"[DEBUG] Starting interview with role={role}, level={level}, n_questions={n_questions}")
-    st.sidebar.write(f"🔍 DEBUG: Starting interview with role={role}, level={level}, n_questions={n_questions}")
+    dprint(f"[DEBUG] Starting interview with role={role}, level={level}, n_questions={n_questions}")
 
     asyncio.run(coord.start_interview())
 
     if hasattr(coord, "subtopics"):
-        print(f"[DEBUG] Subtopics generated: {coord.subtopics}")
-        st.sidebar.write(f"🔍 DEBUG: Subtopics -> {coord.subtopics}")
+        dprint(f"[DEBUG] Subtopics generated: {coord.subtopics}")
 
     st.rerun()
 
@@ -114,7 +118,7 @@ else:
             f"**Q{idx+1}{' (follow-up)' if turn.get('is_followup') else ''}:** {turn['q']}"
         )
         st.write("**A:**", turn["a"] or "(no answer yet)")
-        print(f"[DEBUG] Turn {idx} | Q: {turn['q']} | A: {turn['a']}")
+        dprint(f"[DEBUG] Turn {idx} | Q: {turn['q']} | A: {turn['a']}")
 
     cur_idx = coord.current_q
     if cur_idx is not None:
@@ -125,8 +129,7 @@ else:
         )
         st.progress(main_qs_answered / coord.n_questions)
 
-        print(f"[DEBUG] Current question index: {cur_idx}, answered main questions: {main_qs_answered}")
-        st.sidebar.write(f"🔍 DEBUG: Current Q index={cur_idx}, answered={main_qs_answered}/{coord.n_questions}")
+        dprint(f"[DEBUG] Current question index: {cur_idx}, answered main questions: {main_qs_answered}")
 
         answer = st.text_area(
             "Your answer:",
@@ -137,10 +140,8 @@ else:
 
         if st.button("Submit Answer", key=f"submit_{cur_idx}"):
             with st.spinner("Analyzing answer..."):
-                print(f"[DEBUG] Submitting answer for Q{cur_idx}: {answer[:80]}...")
-                print(f"[DEBUG] followup_enabled={followup_enabled}, max_followups_per_question={max_followups_per_question}")
-                st.sidebar.write(f"🔍 DEBUG: Submitting answer for Q{cur_idx}")
-                st.sidebar.write(f"🔍 DEBUG: followup_enabled={followup_enabled}, max_followups={max_followups_per_question}")
+                dprint(f"[DEBUG] Submitting answer for Q{cur_idx}: {answer[:80]}...")
+                dprint(f"[DEBUG] followup_enabled={followup_enabled}, max_followups_per_question={max_followups_per_question}")
 
                 asyncio.run(
                     coord.answer_question(
@@ -157,8 +158,7 @@ else:
 if coord.done:
     st.success("Interview finished! Generating evaluation...")
 
-    print(f"[DEBUG] Interview finished. Total questions: {len(coord.conv)}")
-    st.sidebar.write(f"🔍 DEBUG: Interview finished. Total questions: {len(coord.conv)}")
+    dprint(f"[DEBUG] Interview finished. Total questions: {len(coord.conv)}")
 
     transcript = "\n".join(
         [f"Q: {t['q']}\nA: {t['a']}" for t in coord.conv if t.get("a")]
@@ -168,6 +168,7 @@ if coord.done:
     st.subheader("Transcript")
     st.code(transcript)
     st.subheader("Feedbacks")
+
     for fb in feedbacks:
         st.json(fb)
-        print(f"[DEBUG] Feedback: {fb}")
+        dprint(f"[DEBUG] Feedback: {fb}")

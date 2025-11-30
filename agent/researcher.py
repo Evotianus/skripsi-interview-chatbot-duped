@@ -3,6 +3,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
 
 import os
+import numpy as np
 from pathlib import Path
 from functools import lru_cache
 from langchain_community.vectorstores import FAISS
@@ -44,17 +45,17 @@ class MultiViewEmbeddings(Embeddings):
 ROOT = Path(__file__).resolve().parent.parent
 VECTOR_PATH = ROOT / "data"
 
-
 # ----------------------------
 # Global singletons for embeddings & vectorstore
 # ----------------------------
 _embedder = None
 _vectordb_kb = None
 
+
 def get_embedder(fast=False):
     """
-    Instantiate embedding model once.
-    If fast=True, use lighter MiniLM embeddings instead of Ollama.
+    Returns a single-view embedding model.
+    If fast=True, use MiniLM for speed, otherwise use Ollama nomic-embed-text.
     """
     global _embedder
     if _embedder is None:
@@ -67,10 +68,10 @@ def get_embedder(fast=False):
             _embedder = MultiViewEmbeddings(fast=False)
     return _embedder
 
+
 def load_vectorstore(fast=False):
     """
-    Load FAISS KnowledgeBase vectorstore once and reuse.
-    Returns: vectordb_kb
+    Loads FAISS vectorstore containing interview Q&A embeddings.
     """
     global _vectordb_kb
     if _vectordb_kb is not None:
@@ -91,46 +92,40 @@ def load_vectorstore(fast=False):
     )
     return _vectordb_kb
 
-# ----------------------------
-# Research Subtopic
-# ----------------------------
 
-embed_semantic = OllamaEmbeddings(model="nomic-embed-text")
-embed_technical = HuggingFaceEmbeddings(model_name="microsoft/codebert-base")
+# ----------------------------
+# Research Subtopic (Single-View)
+# ----------------------------
 
 @lru_cache(maxsize=1024)
-def research_subtopic(subtopic: str, k=3, fast=False, debug=True):
+def research_subtopic(subtopic: str, k=3, fast=False, debug=False):
     """
-    Retrieve knowledge docs from KnowledgeBase related to subtopic.
-    Cached for repeated queries.
+    Retrieve relevant knowledge documents using single-view embedding.
     """
     vectordb_kb = load_vectorstore(fast=fast)
 
-    # --- Embed the query the same way as the dataset ---
-    sem_vec = embed_semantic.embed_query(subtopic)
-    tech_vec = embed_technical.embed_query(subtopic)
-    query_vector = np.concatenate([np.array(sem_vec), np.array(tech_vec)])
+    # --- Embed the query using SAME method as vectorstore ---
+    embedder = get_embedder(fast=fast)
+    query_vector = embedder.embed_query(subtopic)
 
     # --- Search by vector ---
     docs = vectordb_kb.similarity_search_by_vector(query_vector, k=k)
 
     if debug:
-        debug_research_subtopic(subtopic, k, fast, sem_vec, tech_vec, query_vector, docs)
+        debug_research_subtopic(subtopic, k, fast, query_vector, docs)
+
+    return tuple(docs)  # For caching
 
 
-    return tuple(docs)  # convert to tuple for caching
-
-def debug_research_subtopic(subtopic, k, fast, sem_vec, tech_vec, query_vector, docs):
-    """Print detailed debug info for research_subtopic()."""
+def debug_research_subtopic(subtopic, k, fast, query_vector, docs):
+    """Debug printout for verifying retrieval."""
     print("\n=== DEBUG: research_subtopic ===")
     print(f"Subtopic: {subtopic}")
     print(f"Top-k: {k}")
     print(f"Fast mode: {fast}")
 
-    print("\n--- Embeddings ---")
-    print(f"Semantic vector shape: {np.shape(sem_vec)}")
-    print(f"Technical vector shape: {np.shape(tech_vec)}")
-    print(f"Combined vector shape: {query_vector.shape}")
+    print("\n--- Query Embedding ---")
+    print("Vector shape:", np.shape(query_vector))
     print("Sample values:", query_vector[:5])
 
     print("\n--- Retrieved Documents ---")
@@ -139,13 +134,8 @@ def debug_research_subtopic(subtopic, k, fast, sem_vec, tech_vec, query_vector, 
     else:
         for i, d in enumerate(docs):
             print(f"\nDoc {i+1}:")
-            try:
-                print("ID:", getattr(d, 'id', 'N/A'))
-                print("Score:", getattr(d, 'score', 'N/A'))
-                print("Metadata:", getattr(d, 'metadata', {}))
-                print("Content:\n", getattr(d, 'page_content', 'N/A')[:300], 
-                      "..." if len(getattr(d, 'page_content', '')) > 300 else "")
-            except Exception as e:
-                print(f"Error printing doc {i+1}: {e}")
+            print("Metadata:", getattr(d, 'metadata', {}))
+            content = getattr(d, 'page_content', '')
+            print("Content:\n", content[:300], "..." if len(content) > 300 else "")
 
     print("\n=== END DEBUG ===\n")
