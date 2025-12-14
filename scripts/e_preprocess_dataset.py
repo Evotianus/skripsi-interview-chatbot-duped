@@ -2,11 +2,10 @@
 import json
 import re
 from pathlib import Path
-from sklearn.model_selection import train_test_split
 
 ROOT = Path(__file__).resolve().parent.parent
 DATASET = ROOT / "data" / "merged" / "dataset.jsonl"
-OUT_DIR = ROOT / "data" / "processed"
+OUT_DIR = ROOT / "data" / "dataset_cleaned"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 if not DATASET.exists():
@@ -61,14 +60,10 @@ for it in cleaned_items:
 
 print(f"🧹 After cleaning & deduplication: {len(unique_cleaned)} items")
 
-# Split train/val/test
-train, temp = train_test_split(unique_cleaned, test_size=0.2, random_state=42)
-val, test = train_test_split(temp, test_size=0.5, random_state=42)
+# --- SAVE SINGLE CLEANED DATASET ---
+out_file = OUT_DIR / "dataset.jsonl"
+with open(out_file, "w", encoding="utf-8") as f:
+    for it in unique_cleaned:
+        f.write(json.dumps(it, ensure_ascii=False) + "\n")
 
-splits = {"train": train, "val": val, "test": test}
-for split, data in splits.items():
-    out_file = OUT_DIR / f"{split}.jsonl"
-    with open(out_file, "w", encoding="utf-8") as f:
-        for it in data:
-            f.write(json.dumps(it, ensure_ascii=False) + "\n")
-    print(f"💾 Saved {len(data)} items -> {out_file}")
+print(f"💾 Saved cleaned dataset -> {out_file}")

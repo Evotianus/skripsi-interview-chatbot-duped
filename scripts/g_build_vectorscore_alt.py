@@ -5,7 +5,7 @@ from langchain_community.vectorstores import FAISS
 from langchain_community.embeddings import OllamaEmbeddings
 
 ROOT = Path(__file__).resolve().parent.parent
-DATASET = ROOT / "data" / "merged" / "dataset.jsonl"
+DATASET = ROOT / "data" / "dataset_cleaned" / "dataset.jsonl"
 OUTDIR = ROOT / "data" / "vectorscore"
 
 def main():

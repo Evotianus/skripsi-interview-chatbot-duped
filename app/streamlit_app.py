@@ -5,6 +5,24 @@ from utils.llm_provider import get_chat_model
 import asyncio
 from agent.interviewer import debug_retrievers
 
+def get_vector_count(vectordb):
+    # Chroma
+    if hasattr(vectordb, "_collection"):
+        try:
+            return vectordb._collection.count()
+        except Exception:
+            return "unknown (Chroma error)"
+
+    # FAISS
+    if hasattr(vectordb, "index"):
+        try:
+            return vectordb.index.ntotal
+        except Exception:
+            return "unknown (FAISS error)"
+
+    # Fallback
+    return "unknown (unsupported vectorstore)"
+
 st.set_page_config(page_title="Interview Agent", layout="wide")
 st.title("Interview Agent — Chat Mode (with probing follow-ups)")
 
@@ -39,6 +57,8 @@ if "initialized" not in st.session_state:
     with st.spinner("Loading embeddings & vectorstore..."):
         st.session_state["embedder"] = get_embedder(fast=False)
         st.session_state["vectordb_kb"] = load_vectorstore(fast=False)
+    vector_count = get_vector_count(st.session_state["vectordb_kb"])
+    dprint(f"[DEBUG] Vectorstore loaded with {vector_count} vectors")
 
     with st.spinner("Loading chat model..."):
         st.session_state["chat_model"] = get_chat_model(temperature=0.2)
@@ -61,14 +81,14 @@ if embedder is None or vectordb_kb is None:
 # -----------------------------
 # Debug retriever controls (calls debug_retrievers)
 # -----------------------------
-st.sidebar.header("Debug Retriever")
-debug_query = st.sidebar.text_input("Debug query", "What is the best job?")
-debug_k = st.sidebar.number_input("Debug k", min_value=1, max_value=20, value=5)
-if st.sidebar.button("Run SimpleRetriever"):
-    try:
-        debug_retrievers(debug_query, int(debug_k), vectordb_kb)
-    except Exception as e:
-        st.sidebar.write("debug_retrievers failed:", e)
+# st.sidebar.header("Debug Retriever")
+# debug_query = st.sidebar.text_input("Debug query", "What is the best job?")
+# debug_k = st.sidebar.number_input("Debug k", min_value=1, max_value=20, value=5)
+# if st.sidebar.button("Run SimpleRetriever"):
+#     try:
+#         debug_retrievers(debug_query, int(debug_k), vectordb_kb)
+#     except Exception as e:
+#         st.sidebar.write("debug_retrievers failed:", e)
 
 # -----------------------------
 # Session state: Coordinator

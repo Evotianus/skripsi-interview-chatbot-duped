@@ -135,8 +135,6 @@ async def next_question(context: str, role: str, level: str, docs_as_param: tupl
     llm = get_chat_model()
 
     prompt = f"""
-You are an interviewer for a {role} ({level}) position.
-
 Generate the next interview question ONLY about this subtopic:
 {subtopic}
 
@@ -173,28 +171,64 @@ def debug_next_question(prompt: str, response: str, subtopic: str, role: str, le
 # -----------------------------
 # Score Candidate Answer
 # -----------------------------
-async def score_answer(question: str, answer: str, answer_from_docs: str, context: str = ""):
+
+async def build_grading_points(answer_from_docs: str) -> str:
     llm = get_chat_model()
     prompt = f"""
-You are an expert technical interviewer and evaluator. 
-A candidate has provided an answer to an interview question.
 
---------------------------
-Conversation Context:
-{context}
+You are an expert evaluator preparing grading points.
 
-Interview Question:
+STRICT RULES:
+- Use ONLY the TRUTH_ANSWER below.
+- Do NOT use external knowledge.
+- Extract ONLY the most IMPORTANT points (3–6 points max).
+- Each point must be ATOMIC (one checkable idea).
+- Avoid compound statements (no "and", "or", or multiple clauses).
+- Do NOT explain or justify points.
+- Do NOT assume the user answer contains this information.
+- Write each point as a short, neutral requirement.
+
+TRUTH_ANSWER:
+<<<
+{answer_from_docs}
+>>>
+
+TASK:
+List the grading points as ONE LINE per point.
+
+OUTPUT RULES:
+- Output plain text only.
+- One point per line.
+- No numbering, bullets, or symbols.
+- No extra text before or after.
+
+"""
+    llm_resp = await llm.ainvoke([HumanMessage(content=prompt)])
+    return llm_resp.strip() if isinstance(llm_resp, str) else llm_resp.content.strip()
+
+async def score_answer(question: str, answer: str, answer_from_docs: str, context: str = ""):
+    llm = get_chat_model()
+    if answer_from_docs is not "":
+        grading_points = await build_grading_points(answer_from_docs)
+    else:
+        grading_points = ""
+    prompt = f"""
+You are an expert technical interviewer and evaluator.
+
+Evaluate the candidate’s answer to the interview question below.
+
+QUESTION:
 {question}
 
-
-Candidate's Answer:
+ANSWER:
 {answer}
---------------------------
 
-Your task is to strictly evaluate the *quality* of the candidate’s answer.
+TASK:
+Strictly assess the quality of the answer based on the following rubrics (if exist): 
+{grading_points}
 
-Output ONLY a JSON object with the following fields:
-
+OUTPUT:
+Return ONLY a valid JSON object with these fields:
 {{
   "score": int,
   "strengths": str,
@@ -205,20 +239,17 @@ Output ONLY a JSON object with the following fields:
   "followup_reason": str,
   "raw_feedback": str
 }}
-**Formatting rules:**
-- raw_feedback MUST be plain text (1–3 sentences).
-- raw_feedback MUST NOT contain JSON, braces, brackets, or nested fields.
-- raw_feedback MUST NOT restate this entire evaluation.
 
-Evaluation Rules:
-- Be **strict**. A vague, irrelevant, or extremely short answer (e.g., “asd”, “yes”, “I don’t know”) must receive **0–2**.
-- The answer must meaningfully match the expected key points. If it does not, clearly explain this in weaknesses.
-- If the answer is missing examples, details, reasoning, or real experience: score low and set `need_followup = true`.
-- If the answer repeats the question, is generic, or off-topic: score low.
-- Only set `need_followup = false` when the score is **7 or above** AND the answer is truly complete.
-- Provide honest and direct feedback.
+RULES:
+- Be strict. Vague, irrelevant, or extremely short answers score 0–2.
+- The answer must meaningfully match expected key points.
+- Missing examples, reasoning, or experience → low score and need_followup = true.
+- Generic, repeated, or off-topic answers score low.
+- Set need_followup = false ONLY if score ≥ 7 and the answer is complete.
+- raw_feedback: plain text, 1–3 sentences, no JSON, no braces, no restating this evaluation.
 
-Respond ONLY with valid JSON. No explanations outside JSON.
+Respond ONLY with valid JSON. No extra text.
+
 """
 
     llm_resp = await llm.ainvoke([HumanMessage(content=prompt)])

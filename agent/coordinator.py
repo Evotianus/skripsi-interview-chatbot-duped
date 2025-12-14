@@ -24,7 +24,7 @@ class Coordinator:
         self.docs = None  # docs returned by research_subtopic for current main question
 
         # debug toggle
-        self.debug = False
+        self.debug = True
 
     # -----------------------------
     # Debug helper
