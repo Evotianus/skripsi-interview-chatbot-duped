@@ -122,7 +122,7 @@ def debug_retrievers(query: str, k: int, vectordb):
 # -----------------------------
 # Generate Next Interview Question
 # -----------------------------
-async def next_question(context: str, role: str, level: str, docs_as_param: tuple, subtopic: str = None, debug=False):
+async def next_question(context: str, role: str, level: str, docs_as_param: tuple, subtopic: str = None, debug=True):
     docs = docs_as_param
 
     # Only use docs to extract WHAT the question should be about,
@@ -138,7 +138,8 @@ async def next_question(context: str, role: str, level: str, docs_as_param: tupl
 Generate the next interview question ONLY about this subtopic:
 {subtopic}
 
-Reference the knowledge below ONLY for technical accuracy:
+
+Use this reference as your main guide in generate question (if exist):
 {knowledge_context}
 
 Rules:
@@ -253,7 +254,7 @@ Respond ONLY with valid JSON. No extra text.
 """
 
     llm_resp = await llm.ainvoke([HumanMessage(content=prompt)])
-    debug_score_input(prompt, llm_resp.content)
+    # debug_score_input(prompt, llm_resp.content)
     return safe_parse_json(llm_resp.content)
 
 def debug_score_input(prompt: StopAsyncIteration, llm_resp):

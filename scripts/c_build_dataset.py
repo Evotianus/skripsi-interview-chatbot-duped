@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRAPED = ROOT / "data" / "scraped" / "scraped.jsonl"
-SYNTH   = ROOT / "data" / "synthetic" / "synthetic.jsonl"
+KAGGLE   = ROOT / "data" / "kaggle" / "kaggle_dataset.jsonl"
 OUT     = ROOT / "data" / "merged" / "dataset.jsonl"
 
 col = []
@@ -41,7 +41,7 @@ def extract_qas(obj):
     return results
 
 
-for p in [SCRAPED, SYNTH]:
+for p in [SCRAPED, KAGGLE]:
     if p.exists():
         with open(p, encoding="utf-8") as f:
             for line in f:

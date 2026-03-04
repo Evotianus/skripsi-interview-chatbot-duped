@@ -3,6 +3,97 @@ import asyncio
 from llm_evaluation.coordinator_evaluation import EvaluationCoordinator
 from agent.interviewer import score_answer
 
+
+# ============================================================
+# 🔴 FULL HARDCODED EVALUATION DATA (SINGLE SOURCE OF TRUTH)
+# ============================================================
+# Semua dikontrol → tidak ada variansi user
+
+eval_data = [
+  {
+    "subtopic": "program complexity measurement",
+    "rag": {
+      "question": "What methods have you found to be effective in measuring the complexity of software using metrics such as Lines of Code (LOC), Cyclomatic Complexity, Class Coupling, and Depth of Inheritance?",
+      "docs": [
+        "Q: How to Measure the Complexity of Software? A: The complexity of software can be measured using several metrics that evaluate its structure and maintainability. Common approaches include Lines of Code (LOC), which counts the total number of executable lines; Cyclomatic Complexity, which measures the number of independent paths through the code; Class Coupling, which assesses dependencies between classes; and Depth of Inheritance, which measures how deep a class hierarchy is. These metrics help assess code quality and predict potential maintenance challenges.",
+        "Q: What is the time complexity of binary search? A: The time complexity of binary search is O(log n) because the search space is halved with each comparison.",
+        "Q: What is a Function Point? A: A function point is a metric used to measure the functionality of software from the user’s perspective. It quantifies the amount of business functionality the software provides by evaluating inputs, outputs, user interactions, files, and external interfaces. Function points are widely used in software estimation because they provide a technology-independent measure of software size and complexity."
+      ],
+      "user_answer": "Program complexity can be determined mainly by how fast the software executes and how much memory it consumes. Programs that run quickly and use minimal memory are considered less complex, while algorithms such as binary search are highly complex because they rely on advanced logic and recursion."
+    },
+    "no_rag": {
+      "question": "What methods have you found to be effective in measuring the complexity of software using metrics such as Lines of Code (LOC), Cyclomatic Complexity, Class Coupling, and Depth of Inheritance?",
+      "user_answer": "Program complexity can be determined mainly by how fast the software executes and how much memory it consumes. Programs that run quickly and use minimal memory are considered less complex, while algorithms such as binary search are highly complex because they rely on advanced logic and recursion."
+    }
+  },
+  {
+    "subtopic": "quality management",
+    "rag": {
+      "question": "How does a software development team effectively implement configuration management to ensure quality and traceability throughout the entire lifecycle of their projects?",
+      "docs": [
+        "Q: What is cost of quality? A: Cost of quality quantifies the total effort spent on ensuring and maintaining quality within a project. It includes prevention costs to avoid defects, appraisal costs for inspections and testing, and correction costs for rework and defect resolution.",
+        "Q: What is software quality? A: Software quality refers to the degree to which a system, component, or process meets specified requirements and fulfills user or customer expectations. It emphasizes controlling software engineering processes and methods to ensure quality across multiple dimensions such as reliability, functionality, and usability.",
+        "Q: What is Configuration Management? A: Configuration management is the process of systematically handling changes in a software system to maintain its integrity and traceability throughout the life cycle. It includes activities such as version control, change management, and build management. The goal is to ensure that all changes are made systematically, all versions are tracked, and the software can be reproduced and maintained accurately."
+      ],
+      "user_answer": "A software development team effectively implements configuration management by systematically handling changes throughout the software lifecycle to preserve integrity and traceability. This includes using version control to track and reproduce different software states, enforcing formal change management to ensure modifications are reviewed and approved, and applying build management so the system can be consistently assembled and maintained. These practices ensure that all changes are traceable and auditable, directly supporting software quality by keeping the system aligned with specified requirements and user expectations, while also reducing defect-related rework costs through controlled and documented updates."
+    },
+    "no_rag": {
+      "question": "How does a software development team effectively implement configuration management to ensure quality and traceability throughout the entire lifecycle of their projects?",
+      "user_answer": "A software development team effectively implements configuration management by systematically handling changes throughout the software lifecycle to preserve integrity and traceability. This includes using version control to track and reproduce different software states, enforcing formal change management to ensure modifications are reviewed and approved, and applying build management so the system can be consistently assembled and maintained. These practices ensure that all changes are traceable and auditable, directly supporting software quality by keeping the system aligned with specified requirements and user expectations, while also reducing defect-related rework costs through controlled and documented updates."
+    }
+  },
+  {
+    "subtopic": "good software design",
+    "rag": {
+      "question": "What specific strategies would you employ to ensure that a software design is both modular and maintainable, thus facilitating scalability and efficient performance?",
+      "docs": [
+        "Q: What are the characteristic of good software design? A: A good software design is correct, understandable, efficient, and maintainable. It accurately implements requirements, is easy to comprehend, performs optimally, and allows for future modifications with minimal effort.",
+        "Q: What are some key considerations when designing scalable and maintainable software systems? A: Key considerations include modular design, choosing efficient data structures and algorithms, and implementing proper error handling and logging. Modularity allows independent development and scaling, while optimized algorithms ensure performance under increased loads. Good logging aids in troubleshooting, and clear documentation supports maintainability. Balancing these elements results in robust, scalable, and easily extendable software systems.",
+        "Q: What is the difference between top model and bottom model design? A: The top-down design approach begins with a broad system overview and breaks it down into smaller components, while the bottom-up approach starts from basic modules and integrates them into higher-level systems. Both approaches aim to achieve well-structured software architecture."
+      ],
+      "user_answer": "Modular and maintainable software design can be achieved by selecting a popular design pattern and writing detailed comments. Performance issues can usually be resolved later by upgrading hardware, so design decisions do not strongly affect scalability or maintainability."
+    },
+    "no_rag": {
+      "question": "What specific strategies would you employ to ensure that a software design is both modular and maintainable, thus facilitating scalability and efficient performance?",
+      "user_answer": "Modular and maintainable software design can be achieved by selecting a popular design pattern and writing detailed comments. Performance issues can usually be resolved later by upgrading hardware, so design decisions do not strongly affect scalability or maintainability."
+    }
+  },
+  {
+    "subtopic": "project documentation",
+    "rag": {
+      "question": "What role does the Software Requirement Specification (SRS) document play in the overall project documentation for a software development project?",
+      "docs": [
+        "Q: What is software project management? A: Software project management is the discipline of planning, organizing, leading, and controlling software projects.",
+        "Q: What are Software Project Estimation Techniques? A: Software project estimation techniques are methods used to predict the time, cost, effort, and resources required to complete a software project.",
+        "Q: Why is SRS document needed? A: The Software Requirement Specification (SRS) document formally describes what the system should do from the user’s perspective."
+      ],
+      "user_answer": "The SRS document defines what the system should do and acts as a reference for developers and stakeholders throughout the project."
+    },
+    "no_rag": {
+      "question": "What role does the Software Requirement Specification (SRS) document play in the overall project documentation for a software development project?",
+      "user_answer": "The SRS document defines what the system should do and acts as a reference for developers and stakeholders throughout the project."
+    }
+  },
+  {
+    "subtopic": "software lifecycle approaches",
+    "rag": {
+      "question": "What can you explain about the differences and similarities between Agile methodology and DevOps in terms of their roles within a software lifecycle approach?",
+      "docs": [
+        "Q: What is Agile methodology? A: Agile is an iterative and incremental approach to software development.",
+        "Q: What is DevOps? A: DevOps is a set of practices combining software development and IT operations.",
+        "Q: What are the advantages and disadvantages of linear-sequential life cycle model?"
+      ],
+      "user_answer": "Agile and DevOps both focus on delivering software efficiently. Agile improves development speed through iterations, while DevOps supports this by automating deployment."
+    },
+    "no_rag": {
+      "question": "What can you explain about the differences and similarities between Agile methodology and DevOps in terms of their roles within a software lifecycle approach?",
+      "user_answer": "Agile and DevOps both focus on delivering software efficiently. Agile improves development speed through iterations, while DevOps supports this by automating deployment."
+    }
+  }
+]
+
+
+
 # =========================
 # PAGE CONFIG
 # =========================
@@ -13,121 +104,17 @@ st.set_page_config(
 
 st.title("🧪 Interview Chatbot – Debug Panel")
 st.caption("Debug view untuk evaluasi RAG vs Non-RAG pada interview chatbot")
-
 st.divider()
 
 # =========================
 # HARDCODED SUBTOPICS
 # =========================
 HARDCODED_SUBTOPICS = [
-    "Program Complexity Measurement",
-    "Quality Management",
-    "Good Software Design",
-    "Project Documentation",
-    "Software Lifecycle Approaches",
-]
-
-# ============================================================
-# 🔴 FULL HARDCODED EVALUATION DATA (SINGLE SOURCE OF TRUTH)
-# ============================================================
-# Semua dikontrol → tidak ada variansi user
-
-eval_data = [
-    {
-        "subtopic": "program complexity measurement",
-        "rag": {
-            "question": "How is cyclomatic complexity used to measure program complexity?",
-            "docs": [
-                "Cyclomatic complexity measures the number of independent execution paths in a program.",
-                "It is calculated using the formula M = E − N + 2P."
-            ],
-            "user_answer": (
-                "Cyclomatic complexity measures how complex a program is by counting "
-                "the number of independent paths. It helps estimate testing effort."
-            )
-        },
-        "no_rag": {
-            "question": "Explain cyclomatic complexity in software engineering.",
-            "user_answer": (
-                "Cyclomatic complexity is a metric to measure software quality."
-            )
-        }
-    },
-    {
-        "subtopic": "quality management",
-        "rag": {
-            "question": "Why is quality management important in software engineering?",
-            "docs": [
-                "Quality management ensures that software meets requirements and minimizes defects."
-            ],
-            "user_answer": (
-                "Quality management is important because it helps ensure software "
-                "meets requirements and reduces errors."
-            )
-        },
-        "no_rag": {
-            "question": "What is quality management in software projects?",
-            "user_answer": (
-                "Quality management is about making sure the software is good."
-            )
-        }
-    },
-    {
-        "subtopic": "good software design",
-        "rag": {
-            "question": "What principles define good software design?",
-            "docs": [
-                "Good software design emphasizes modularity, maintainability, and scalability."
-            ],
-            "user_answer": (
-                "Good software design focuses on modular structure and maintainable code."
-            )
-        },
-        "no_rag": {
-            "question": "Explain good software design.",
-            "user_answer": (
-                "Good design makes software easy to use."
-            )
-        }
-    },
-    {
-        "subtopic": "project documentation",
-        "rag": {
-            "question": "What is the role of documentation in a software project?",
-            "docs": [
-                "Documentation supports knowledge transfer and long-term maintenance."
-            ],
-            "user_answer": (
-                "Documentation helps developers understand and maintain the software."
-            )
-        },
-        "no_rag": {
-            "question": "Why is documentation needed in software projects?",
-            "user_answer": (
-                "Documentation is useful for projects."
-            )
-        }
-    },
-    {
-        "subtopic": "software lifecycle approaches",
-        "rag": {
-            "question": "Compare different software lifecycle approaches.",
-            "docs": [
-                "Common lifecycle models include Waterfall, Agile, and Spiral.",
-                "Each lifecycle model has different strengths and weaknesses."
-            ],
-            "user_answer": (
-                "Software lifecycle approaches include models like Waterfall and Agile, "
-                "which differ in flexibility and iteration."
-            )
-        },
-        "no_rag": {
-            "question": "Explain software lifecycle models.",
-            "user_answer": (
-                "Software lifecycle models describe how software is developed."
-            )
-        }
-    }
+    "program complexity measurement",
+    "quality management",
+    "good software design",
+    "project documentation",
+    "software lifecycle approaches",
 ]
 
 # =========================
@@ -149,6 +136,10 @@ n_questions = st.sidebar.number_input(
     value=5,
     disabled=use_hardcoded
 )
+
+st.sidebar.markdown("**Hardcoded Subtopics:**")
+for s in HARDCODED_SUBTOPICS:
+    st.sidebar.write(f"• {s}")
 
 run_eval = st.sidebar.button("▶ Run LLM Evaluation")
 
@@ -209,19 +200,6 @@ else:
         st.divider()
 
 
-
-st.set_page_config(
-    page_title="Interview Chatbot Evaluation",
-    layout="wide"
-)
-
-st.title("🧪 Interview Chatbot – RAG vs Non-RAG Evaluation")
-st.caption("Fully hardcoded evaluation (subtopic, question, docs, user answer)")
-
-st.divider()
-
-
-
 # ============================================================
 # AUTOMATED SCORING PANEL
 # ============================================================
@@ -253,7 +231,18 @@ for idx, item in enumerate(eval_data, start=1):
 
         question = item[mode]["question"]
         answer = item[mode]["user_answer"]
-        docs = item[mode].get("docs", [])
+
+        # 🔒 HARD ISOLATION — NO DOC LEAK POSSIBLE
+        if mode == "rag":
+            raw_docs = item["rag"].get("docs", [])
+        else:
+            raw_docs = []
+
+        docs = [
+            doc.split("A:", 1)[1].strip()
+            for doc in raw_docs
+            if "A:" in doc
+        ]
 
         # ---- Display context ----
         st.markdown("**Question**")
@@ -268,6 +257,7 @@ for idx, item in enumerate(eval_data, start=1):
         st.markdown("**User Answer (Hardcoded)**")
         st.code(answer)
 
+        # 🔒 TRUE NO-RAG: docs are NULL, not empty string
         answer_from_docs = "\n\n".join(docs) if mode == "rag" else ""
 
         # ---- Run scoring ----
@@ -308,6 +298,7 @@ for idx, item in enumerate(eval_data, start=1):
         st.code(raw_score)
 
 
+
 # ============================================================
 # 🔁 REPEATED SCORING TEST (USING eval_data)
 # ============================================================
@@ -321,26 +312,18 @@ st.info(
 
 N_RUNS = 5
 
-# ============================================================
-# 🔁 AUTO-RUN STABILITY TEST (5x, eval_data)
-# ============================================================
-st.divider()
-st.header("🔁 Scoring Stability Test (Auto-Run, 5x)")
+# =========================
+# RUN STABILITY TEST
+# =========================
+if st.button("▶ Run Stability Test (5x)"):
+    with st.spinner("Running repeated scoring for all eval_data..."):
 
-st.info(
-    "Stability test dijalankan otomatis satu kali per session "
-    "menggunakan input identik (question, answer, docs)."
-)
-
-N_RUNS = 5
-
-# prevent rerun loop
-if "stability_results" not in st.session_state:
-    st.session_state.stability_results = []
-
-    with st.spinner("Running stability test automatically..."):
         for idx, item in enumerate(eval_data, start=1):
+            st.divider()
+            st.header(f"📌 Subtopic {idx}: {item['subtopic']}")
+
             for mode in ["rag", "no_rag"]:
+                st.subheader(f"🧪 Mode: {mode.upper()}")
 
                 question = item[mode]["question"]
                 answer = item[mode]["user_answer"]
@@ -348,10 +331,25 @@ if "stability_results" not in st.session_state:
 
                 answer_from_docs = "\n\n".join(docs) if mode == "rag" else ""
 
+                st.markdown("**Question**")
+                st.info(question)
+
+                st.markdown("**Answer (Hardcoded)**")
+                st.code(answer)
+
+                if mode == "rag":
+                    st.markdown("**Docs (Grounding)**")
+                    for i, doc in enumerate(docs, 1):
+                        with st.expander(f"Document {i}"):
+                            st.write(doc)
+
+                # -------------------------
+                # Run scoring N times
+                # -------------------------
                 scores = []
                 raw_outputs = []
 
-                for _ in range(N_RUNS):
+                for run_id in range(1, N_RUNS + 1):
                     raw_score = asyncio.run(
                         run_scoring(
                             question,
@@ -371,35 +369,27 @@ if "stability_results" not in st.session_state:
                     scores.append(parsed.get("score", 0))
                     raw_outputs.append(parsed)
 
+                # -------------------------
+                # Display results
+                # -------------------------
+                st.markdown("### 📊 Repeated Scoring Results")
+
+                for i, res in enumerate(raw_outputs, 1):
+                    with st.expander(f"Run {i}"):
+                        st.write(res)
+
+                # -------------------------
+                # Statistics
+                # -------------------------
                 avg_score = sum(scores) / len(scores)
-                variance = sum(
-                    (s - avg_score) ** 2 for s in scores
-                ) / len(scores)
+                min_score = min(scores)
+                max_score = max(scores)
+                variance = sum((s - avg_score) ** 2 for s in scores) / len(scores)
 
-                st.session_state.stability_results.append({
-                    "subtopic": item["subtopic"],
-                    "mode": mode,
-                    "scores": scores,
-                    "avg": avg_score,
-                    "variance": variance,
-                    "raw_outputs": raw_outputs
-                })
+                col1, col2, col3, col4 = st.columns(4)
+                col1.metric("Avg Score", round(avg_score, 3))
+                col2.metric("Min Score", min_score)
+                col3.metric("Max Score", max_score)
+                col4.metric("Variance", round(variance, 6))
 
-# ============================================================
-# DISPLAY STABILITY RESULTS
-# ============================================================
-for res in st.session_state.stability_results:
-    st.divider()
-    st.header(f"📌 {res['subtopic']} — {res['mode'].upper()}")
-
-    st.code(f"Scores: {res['scores']}")
-
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Avg Score", round(res["avg"], 3))
-    col2.metric("Variance", round(res["variance"], 6))
-    col3.metric("Runs", N_RUNS)
-
-    for i, out in enumerate(res["raw_outputs"], 1):
-        with st.expander(f"Run {i} Output"):
-            st.write(out)
-
+                st.code(f"Scores: {scores}")

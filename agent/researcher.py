@@ -6,7 +6,7 @@ import numpy as np
 from pathlib import Path
 from functools import lru_cache
 from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import OllamaEmbeddings
+from langchain_community.embeddings import HuggingFaceEmbeddings
 
 ROOT = Path(__file__).resolve().parent.parent
 VECTOR_PATH = ROOT / "data"
@@ -19,17 +19,24 @@ _vectordb_kb = None
 
 
 # ----------------------------
-# Embedding (SINGLE VIEW, PARAMS KEPT)
+# Embedding (BGE-Large CUDA)
 # ----------------------------
 def get_embedder(fast=False):
     """
-    Single-view embedding.
-    `fast` parameter is accepted for compatibility but ignored
-    to preserve FAISS dimension consistency.
+    Single-view embedding using BGE-Large.
+    `fast` parameter kept for compatibility.
     """
     global _embedder
     if _embedder is None:
-        _embedder = OllamaEmbeddings(model="nomic-embed-text")
+        _embedder = HuggingFaceEmbeddings(
+            model_name="BAAI/bge-large-en",
+            model_kwargs={
+                "device": "cuda"  # RTX 4060 → use GPU
+            },
+            encode_kwargs={
+                "normalize_embeddings": True  # CRITICAL for cosine similarity
+            }
+        )
     return _embedder
 
 
@@ -39,7 +46,6 @@ def get_embedder(fast=False):
 def load_vectorstore(fast=False):
     """
     Loads FAISS vectorstore containing interview Q&A embeddings.
-    `fast` kept for compatibility.
     """
     global _vectordb_kb
     if _vectordb_kb is not None:
@@ -50,7 +56,8 @@ def load_vectorstore(fast=False):
 
     if not kb_path.exists():
         raise RuntimeError(
-            "KnowledgeBase vectorstore not found. Run: python -m scripts.build_vectorscore"
+            "KnowledgeBase vectorstore not found. "
+            "Run: python -m scripts.build_vectorscore"
         )
 
     _vectordb_kb = FAISS.load_local(
@@ -62,18 +69,17 @@ def load_vectorstore(fast=False):
 
 
 # ----------------------------
-# Research Subtopic (Single-View)
+# Research Subtopic
 # ----------------------------
 @lru_cache(maxsize=1024)
 def research_subtopic(subtopic: str, k=3, fast=False, debug=False):
     """
-    Retrieve relevant knowledge documents using single-view embedding.
-    Parameters unchanged.
+    Retrieve relevant knowledge documents using BGE-Large embedding.
     """
     vectordb_kb = load_vectorstore(fast=fast)
     embedder = get_embedder(fast=fast)
 
-    # --- Embed query (dimension-safe) ---
+    # --- Embed query ---
     query_vector = embedder.embed_query(subtopic)
 
     # --- Vector search ---
@@ -82,14 +88,13 @@ def research_subtopic(subtopic: str, k=3, fast=False, debug=False):
     if debug:
         debug_research_subtopic(subtopic, k, fast, query_vector, docs)
 
-    return tuple(docs)  # cache-safe
+    return tuple(docs)
 
 
 # ----------------------------
 # Debug Helper
 # ----------------------------
 def debug_research_subtopic(subtopic, k, fast, query_vector, docs):
-    """Debug printout for verifying retrieval."""
     print("\n=== DEBUG: research_subtopic ===")
     print(f"Subtopic: {subtopic}")
     print(f"Top-k: {k}")
