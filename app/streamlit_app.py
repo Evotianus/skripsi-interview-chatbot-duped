@@ -286,19 +286,34 @@ async def run_and_store(coro, key):
 # -----------------------------
 # Start Interview
 # -----------------------------
-if st.sidebar.button("Start Interview"):
-    coord.role = role
-    coord.level = level
-    coord.n_questions = n_questions
+# track whether we're currently launching the interview; used to replace
+# the button with a loading animation.
+if "starting_interview" not in st.session_state:
+    st.session_state["starting_interview"] = False
 
-    dprint(f"[DEBUG] Starting interview with role={role}, level={level}, n_questions={n_questions}")
+if st.session_state["starting_interview"]:
+    # show a spinner in place of the button while work is running
+    with st.spinner("Starting interview..."):
+        pass  # spinner will be active until we flip the flag back
+else:
+    if st.sidebar.button("Start Interview", key="start_btn"):
+        # user clicked -- flip flag, perform startup, then reset flag
+        st.session_state["starting_interview"] = True
+        coord.role = role
+        coord.level = level
+        coord.n_questions = n_questions
 
-    asyncio.run(coord.start_interview())
+        dprint(f"[DEBUG] Starting interview with role={role}, level={level}, n_questions={n_questions}")
 
-    if hasattr(coord, "subtopics"):
-        dprint(f"[DEBUG] Subtopics generated: {coord.subtopics}")
+        # run async logic inside spinner block so user sees activity
+        with st.spinner("Starting interview..."):
+            asyncio.run(coord.start_interview())
 
-    st.rerun()
+        if hasattr(coord, "subtopics"):
+            dprint(f"[DEBUG] Subtopics generated: {coord.subtopics}")
+
+        st.session_state["starting_interview"] = False
+        st.rerun()
 
 # -----------------------------
 # Conversation Display

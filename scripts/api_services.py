@@ -1,11 +1,17 @@
 import asyncio
 import json
 from flask import Flask, request, jsonify
+from flask_cors import CORS
 from agent.coordinator import Coordinator
 from agent.researcher import load_vectorstore, get_embedder
 from utils.llm_provider import get_chat_model
+import os
 
 app = Flask(__name__)
+cors = CORS(app) # allow CORS for all domains on all routes.
+app.config['CORS_HEADERS'] = 'Content-Type'
+
+os.environ['KMP_DUPLICATE_LIB_OK'] = 'True'  # To avoid potential issues with certain libraries on macOS
 
 # Global state for managing interview sessions
 # In production, use proper session management (Redis, database, etc.)
@@ -67,8 +73,8 @@ def start_interview():
         if n_questions < 1 or n_questions > 20:
             return jsonify({"error": "n_questions must be between 1 and 20"}), 400
         
-        if level not in ["Junior", "Mid", "Senior"]:
-            return jsonify({"error": "level must be one of: Junior, Mid, Senior"}), 400
+        if level not in ["junior", "mid", "senior"]:
+            return jsonify({"error": "level must be one of: junior, mid, senior"}), 400
         
         # Create coordinator
         active_coordinator = Coordinator(role, level, n_questions)
@@ -272,4 +278,9 @@ def index():
     }), 200
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    # avoid port 5000 which on macOS may be claimed by AirTunes/AirPlay
+    # you can override via FLASK_RUN_PORT env var or CLI option
+    import os
+    port = int(os.environ.get("FLASK_RUN_PORT", 5001))
+    print(f"Starting Flask app on 0.0.0.0:{port}")
+    app.run(debug=True, host="0.0.0.0", port=port)
