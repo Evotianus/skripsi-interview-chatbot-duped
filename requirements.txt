@@ -70,3 +70,8 @@ lxml_html_clean
 # Ragas
 ragas
 sentence-transformers
+
+#JudgeLM
+transformers 
+accelerate
+torch
