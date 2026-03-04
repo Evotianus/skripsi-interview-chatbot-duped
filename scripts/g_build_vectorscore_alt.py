@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import OllamaEmbeddings
+from langchain_community.embeddings import HuggingFaceEmbeddings
 
 ROOT = Path(__file__).resolve().parent.parent
 DATASET = ROOT / "data" / "dataset_cleaned" / "dataset.jsonl"
@@ -27,34 +27,30 @@ def main():
     if not items:
         raise SystemExit("No items found in dataset!")
 
-    # --- Single-view embeddings ---
-    embed = OllamaEmbeddings(model="nomic-embed-text")
+    # 🔥 Use BGE Large
+    embed = HuggingFaceEmbeddings(
+        model_name="BAAI/bge-large-en",
+        model_kwargs={"device": "cuda"},  # change to "cuda" if you have GPU
+        encode_kwargs={
+            "normalize_embeddings": True  # IMPORTANT for cosine similarity
+        }
+    )
 
-    # Page contents = "Q: ... A: ..."
     texts = [f"Q: {it['question']} A: {it['answer']}" for it in items]
 
-    # Compute embeddings ONCE
-    embeddings = embed.embed_documents(texts)
-
-    # Create tuples (text, embedding)
-    text_embeddings = list(zip(texts, embeddings))
-
-    # Metadata unchanged
-    metadatas = [
-        {
-            "answer": it["answer"],
-            "role": it.get("role", "unknown"),
-            "level": it.get("level", "unknown"),
-            "raw": json.dumps(it, ensure_ascii=False)
-        }
-        for it in items
-    ]
-
-    print("Building FAISS vectorstore ...")
-    vectordb = FAISS.from_embeddings(
-        text_embeddings=text_embeddings,
-        embedding=embed,        # still required by API
-        metadatas=metadatas
+    print("Generating embeddings...")
+    vectordb = FAISS.from_texts(
+        texts=texts,
+        embedding=embed,
+        metadatas=[
+            {
+                "answer": it["answer"],
+                "role": it.get("role", "unknown"),
+                "level": it.get("level", "unknown"),
+                "raw": json.dumps(it, ensure_ascii=False)
+            }
+            for it in items
+        ]
     )
 
     OUTDIR.mkdir(parents=True, exist_ok=True)
