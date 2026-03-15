@@ -93,8 +93,8 @@ class Coordinator:
 
         # First question (introduction)
         intro_q = (
-            f"Hello! Let's start with a brief introduction. "
-            f"Can you tell me about yourself and your background in {self.role}?"
+            f"Halo! Mari kita mulai dengan perkenalan singkat. "
+            f"Bisakah Anda menceritakan tentang diri Anda dan latar belakang Anda di bidang ?"
         )
         # parent_idx None indicates main question (not a follow-up)
         self.conv.append({"q": intro_q, "a": None, "is_followup": False, "parent_idx": None})
