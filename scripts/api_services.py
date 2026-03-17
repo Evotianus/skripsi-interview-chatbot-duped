@@ -1,17 +1,35 @@
 import asyncio
 import json
+from functools import wraps
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from agent.coordinator import Coordinator
 from agent.researcher import load_vectorstore, get_embedder
 from utils.llm_provider import get_chat_model
 import os
+from dotenv import load_dotenv
+
+load_dotenv()  # Load .env file
 
 app = Flask(__name__)
 cors = CORS(app) # allow CORS for all domains on all routes.
 app.config['CORS_HEADERS'] = 'Content-Type'
 
 os.environ['KMP_DUPLICATE_LIB_OK'] = 'True'  # To avoid potential issues with certain libraries on macOS
+
+# --- Token Auth ---
+API_SECRET_TOKEN = os.environ.get("API_SECRET_TOKEN")
+if not API_SECRET_TOKEN:
+    raise RuntimeError("API_SECRET_TOKEN is not set. Add it to your .env file.")
+
+def require_token(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = request.headers.get("X-API-Token")
+        if not token or token != API_SECRET_TOKEN:
+            return jsonify({"error": "Unauthorized"}), 401
+        return f(*args, **kwargs)
+    return decorated
 
 # Global state for managing interview sessions
 # In production, use proper session management (Redis, database, etc.)
@@ -40,10 +58,11 @@ def initialize_models():
 
 @app.route("/api/health", methods=["GET"])
 def health_check():
-    """Health check endpoint."""
+    """Health check endpoint. No token required."""
     return jsonify({"status": "ok", "message": "API is running"}), 200
 
 @app.route("/api/interview/start", methods=["POST"])
+@require_token
 def start_interview():
     """
     Start a new interview session.
@@ -60,23 +79,14 @@ def start_interview():
     global active_coordinator, active_embedder, active_vectordb
     
     try:
-        # Initialize models if needed
         if not initialize_models():
             return jsonify({"error": "Failed to initialize models"}), 500
         
         data = request.get_json() or {}
-        role = data.get("role", "Software Engineer")
+        role = data.get("role", "General")
         level = data.get("level", "Mid")
-        n_questions = data.get("n_questions", 5)
+        n_questions = data.get("n_questions", 3)
         
-        # Validate inputs
-        if n_questions < 1 or n_questions > 20:
-            return jsonify({"error": "n_questions must be between 1 and 20"}), 400
-        
-        if level not in ["junior", "mid", "senior"]:
-            return jsonify({"error": "level must be one of: junior, mid, senior"}), 400
-        
-        # Create coordinator
         active_coordinator = Coordinator(role, level, n_questions)
         
         # Start interview asynchronously
@@ -110,6 +120,7 @@ def start_interview():
         return jsonify({"error": str(e)}), 500
 
 @app.route("/api/interview/submit-answer", methods=["POST"])
+@require_token
 def submit_answer():
     """
     Submit an answer to the current question and process it.
@@ -161,6 +172,7 @@ def submit_answer():
         return jsonify({"error": str(e)}), 500
 
 @app.route("/api/interview/status", methods=["GET"])
+@require_token
 def interview_status():
     """Get current interview status and conversation display."""
     global active_coordinator
@@ -248,6 +260,7 @@ def get_conversation_display():
         return jsonify({"error": str(e)}), 500
 
 @app.route("/api/interview/reset", methods=["POST"])
+@require_token
 def reset_interview():
     """Reset the current interview session."""
     global active_coordinator
@@ -264,10 +277,9 @@ def reset_interview():
 
 @app.route("/", methods=["GET"])
 def index():
-    """Welcome endpoint."""
+    """Welcome endpoint. No token required."""
     return jsonify({
         "message": "Interview Agent API",
-      #   "version": "1.0",
         "endpoints": {
             "health": "GET /api/health",
             "start_interview": "POST /api/interview/start",
@@ -278,8 +290,6 @@ def index():
     }), 200
 
 if __name__ == "__main__":
-    # avoid port 5000 which on macOS may be claimed by AirTunes/AirPlay
-    # you can override via FLASK_RUN_PORT env var or CLI option
     import os
     port = int(os.environ.get("FLASK_RUN_PORT", 5001))
     print(f"Starting Flask app on 0.0.0.0:{port}")

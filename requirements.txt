@@ -75,3 +75,9 @@ sentence-transformers
 transformers 
 accelerate
 torch
+
+# API
+flask
+json
+CORS
+asyncio

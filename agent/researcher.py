@@ -31,7 +31,8 @@ def get_embedder(fast=False):
         _embedder = HuggingFaceEmbeddings(
             model_name="BAAI/bge-large-en",
             model_kwargs={
-                "device": "cuda"  # RTX 4060 → use GPU
+                # "device": "cuda"  # RTX 4060 → use GPU
+                "device": "cpu"  # RTX 4060 → use GPU
             },
             encode_kwargs={
                 "normalize_embeddings": True  # CRITICAL for cosine similarity
